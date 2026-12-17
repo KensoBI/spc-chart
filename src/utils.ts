@@ -11,7 +11,7 @@ import {
   nullToValue,
 } from '@grafana/data';
 import { GraphFieldConfig, LineInterpolation, TooltipDisplayMode, VizTooltipOptions } from '@grafana/schema';
-import { buildScaleKey } from '@grafana/ui';
+import { buildScaleKey } from './components/plot/timeFrame';
 
 type ScaleKey = string;
 

@@ -15,14 +15,14 @@ import {
   KeyboardPlugin,
   MenuItem,
   PanelContextProvider,
-  TimeSeries,
   TooltipPlugin2,
   usePanelContext,
   useSplitter,
   useTheme2,
-  ZoomPlugin,
 } from '@grafana/ui';
 
+import { SpcPlot } from './plot/SpcPlot';
+import { TimeZoom } from './plot/TimeZoom';
 import { useSubgroupSizeOptions, validateSubgroupSize } from 'components/options/useSubgroupSize';
 import { getExcludedPoints } from 'data/exclusions';
 import { getStages } from 'data/stages';
@@ -337,15 +337,13 @@ export const SpcChartPanel = ({
           {...primaryProps}
           style={{ ...primaryProps.style, overflow: 'hidden', minHeight: 0, ...(!showTable && { flexGrow: 1 }) }}
         >
-          <TimeSeries
+          <SpcPlot
             frames={frames}
-            structureRev={data.structureRev}
             timeRange={timeRange}
             timeZone={timezones}
             width={width}
             height={showTable ? chartHeight : height}
             legend={options.legend}
-            options={options}
             {...(useNumericX && { preparePlotFrame: preparePlotFrameCallback })}
           >
             {(uplotConfig, alignedFrame) => {
@@ -375,7 +373,7 @@ export const SpcChartPanel = ({
                     />
                   )}
                   <KeyboardPlugin config={uplotConfig} />
-                  {!useNumericX && <ZoomPlugin config={uplotConfig} onZoom={onChangeTimeRange} />}
+                  {!useNumericX && <TimeZoom config={uplotConfig} onZoom={onChangeTimeRange} />}
                   {cursorSync !== DashboardCursorSync.Off && (
                     <EventBusPlugin config={uplotConfig} eventBus={eventBus} frame={alignedFrame} />
                   )}
@@ -421,7 +419,7 @@ export const SpcChartPanel = ({
                 </>
               );
             }}
-          </TimeSeries>
+          </SpcPlot>
         </div>
         {showTable && <div {...splitterProps} />}
         {showTable && (
@@ -485,8 +483,6 @@ function SeriesColorContextProvider({
     () => ({
       ...originalContext,
       onSeriesColorChange: customOnSeriesColorChange,
-      // GraphNG reads the bus off the panel context, so the self-filtering wrapper has to
-      // be installed here too — not only on the EventBusPlugin we render ourselves.
       eventBus,
     }),
     [customOnSeriesColorChange, originalContext, eventBus]

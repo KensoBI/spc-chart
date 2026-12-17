@@ -17,48 +17,9 @@ export type CursorDomain = 'time' | 'numeric';
 const UPLOT_TAG = 'uplot';
 
 /**
- * Panel event bus that keeps this panel out of cursor-sync exchanges that would fight with
- * its own cursor. It drops two classes of incoming event:
- *
- * 1. Events this panel published itself.
- *
- *    The deprecated `TimeSeries` / `GraphNG` we render from @grafana/ui still carries the
- *    legacy cursor-sync subscriptions: it listens for `DataHoverEvent` and
- *    `DataHoverClearEvent` on the panel event bus and moves the uPlot cursor in response.
- *    Its clear handler does no origin check at all, so it also reacts to the panel's own
- *    events. Grafana's current core GraphNG dropped those subscriptions and left the job
- *    to `EventBusPlugin`; we render both, which closes a feedback loop:
- *
- *      EventBusPlugin publishes DataHoverClearEvent (cursor left the points)
- *        -> GraphNG receives its own event and calls setCursor(-10, -10)
- *        -> that fires uPlot's setLegend with no hovered index
- *        -> EventBusPlugin publishes another DataHoverClearEvent ... forever
- *
- *    The loop free-runs at the publish throttle (~10 cursor resets per second) from the
- *    first time the cursor leaves the points until the panel unmounts, and each reset kills
- *    the tooltip about 100ms after it opens — a tooltip that blinks on every hover.
- *
- * 2. Cursor events from another uPlot-backed panel.
- *
- *    `EventBusPlugin` tags what it publishes with `uplot` and ignores events carrying that
- *    tag, so between uPlot panels Grafana syncs cursors through uPlot's own sync groups and
- *    uses the event bus only to reach panels of other kinds. The legacy GraphNG predates
- *    that split and honours no tags, so it acts on the sibling charts' events as well —
- *    every clear event resets our cursor, we answer with a clear of our own, and the panels
- *    end up trading clears while the pointer sits still over a point.
- *
- * 3. Hover events whose X value is in a different domain than ours.
- *
- *    A hover event carries only a bare `point.time` number. From a numeric X-axis panel
- *    that number is a sample index; a time panel resolves it as an epoch and slams its
- *    cursor to the far edge of the plot, which fires its own hover event back, and the two
- *    panels then chase each other's cursor for as long as they stay mounted. Grafana's
- *    Trend panel sidesteps this by staying out of cursor sync entirely; matching on the
- *    domain is the same protection, and keeps a non-uPlot panel publishing timestamps from
- *    yanking a numeric X-axis chart's cursor.
- *
- * Publishing is left untouched in both cases, so shared crosshair/tooltip with other
- * panels keeps working.
+ * uPlot synchronizes sibling plots through its own sync group. Ignore those events and
+ * our own echoes on the panel bus. Other panels may publish numeric sample positions
+ * or epoch timestamps, so accept hover positions only from the same X domain.
  */
 export class PanelLocalEventBus implements EventBus {
   /** Events this panel published; identity is stable because the plugins reuse event objects. */
